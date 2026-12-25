@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111114">
+<title>Memory Browser</title>
+<style>
+:root{color-scheme:dark;--bg:#101013;--panel:#19191e;--panel2:#222229;--line:#303039;--muted:#92929f;--text:#f4f4f7;--accent:#a7f36b;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+header{height:64px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:sticky;top:0;background:#101013ed;backdrop-filter:blur(16px);z-index:5}
+.brand{font-weight:800;letter-spacing:.13em;font-size:14px}.brand span{color:var(--accent)}.status{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px}.dot{width:7px;height:7px;border-radius:50%;background:#777}
+main{max-width:980px;margin:auto;padding:20px 16px 50px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}.tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:12px;padding:12px 8px;font-weight:650}.tab.active{background:#242b20;color:var(--accent);border-color:#526c3c}
+.panel{display:none}.panel.active{display:block}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}.card h2{font-size:15px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px;line-height:1.5}.row{display:flex;gap:9px;align-items:center}.row.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}
+input,select,textarea{width:100%;background:#111115;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text);font:inherit;outline:none}input:focus,select:focus,textarea:focus{border-color:#789d55}button{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:11px 14px;border-radius:10px;font:inherit;font-weight:650;cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:#182012}button:disabled{opacity:.4;cursor:not-allowed}.small{padding:7px 10px;font-size:12px}.urlbar{display:flex;gap:8px}.urlbar input{min-width:0}.gameframe{width:100%;height:min(58vh,540px);border:1px solid var(--line);border-radius:12px;background:#09090b}.chip{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:5px 8px;color:var(--muted)}.chip.ok{color:var(--accent);border-color:#526c3c}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}.field{min-width:0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.notice{border:1px solid #554b2e;background:#282316;color:#e8d9a8;border-radius:11px;padding:11px 12px;font-size:12px;line-height:1.5;margin-top:10px}.results{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:11px;margin-top:12px}.result{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px}.result:last-child{border:0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.empty{padding:22px;text-align:center;color:var(--muted);font-size:13px}.code{white-space:pre-wrap;overflow-wrap:anywhere;background:#101014;border:1px solid var(--line);border-radius:10px;padding:12px;font:11px/1.5 ui-monospace,monospace;color:#d4e5c4;max-height:220px;overflow:auto}.footer{color:#777783;font-size:11px;text-align:center;padding:18px}
+@media(min-width:700px){main{padding-top:28px}.tabs{max-width:540px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.two .card{height:100%}}
+</style>
+</head>
+<body>
+<header><div class="brand">MEMORY<span>/</span>BROWSER</div><div class="status"><i class="dot" id="statusDot"></i><span id="statusText">NOT CONNECTED</span></div></header>
+<main>
+<div class="tabs">
+<button class="tab active" data-tab="browser">◉ Browser</button>
+<button class="tab" data-tab="scanner">⌕ Scanner</button>
+<button class="tab" data-tab="memory">▤ Memory</button>
+</div>
+
+<section class="panel active" id="browser">
+<div class="card">
+<h2>Open a game</h2>
+<div class="urlbar"><input id="gameUrl" type="url" placeholder="https://example.com/game" autocomplete="url"><button class="primary" id="openGame">Open</button></div>
+<p class="muted">Some sites block embedding. If the game refuses to load, open it in a separate Safari tab and use its own developer tools or an integration supplied by the game.</p>
+<div class="actions"><span class="chip">HTML5</span><span class="chip">Unity WebGL</span><span class="chip">Safari compatible</span></div>
+</div>
+<iframe id="gameFrame" class="gameframe" title="Game browser" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-downloads" referrerpolicy="no-referrer"></iframe>
+<div class="notice"><b>Privacy boundary:</b> this browser cannot read another website's memory just because it is displayed here. The scanner connects only to buffers or values that the game explicitly exposes through the bridge below. Cross-origin isolation and iOS sandbox rules remain in force.</div>
+</section>
+
+<section class="panel" id="scanner">
+<div class="card">
+<h2>Connect an exposed game buffer</h2>
+<p class="muted">For a game you own or are authorized to inspect, add the bridge snippet to its page. It registers a typed array or WebAssembly memory buffer for this scanner. A normal cross-origin iframe cannot be inspected by this page.</p>
+<div class="actions"><button id="copyBridge" class="primary">Copy bridge snippet</button><button id="loadDemo">Load demo data</button><span class="chip" id="sourceChip">No source</span></div>
+<div class="notice">The bridge does not bypass protections or discover hidden memory. The game must deliberately expose the selected memory region.</div>
+</div>
+<div class="card">
+<h2>Value scan</h2>
+<div class="grid">
+<div class="field"><label for="scanType">Data type</label><select id="scanType"><option value="u8">Unsigned 8-bit</option><option value="i32">Signed 32-bit</option><option value="u32">Unsigned 32-bit</option><option value="f32">Float 32-bit</option><option value="f64">Float 64-bit</option></select></div>
+<div class="field"><label for="scanMode">Scan mode</label><select id="scanMode"><option value="exact">Exact value</option><option value="unknown">Unknown initial value</option><option value="changed">Changed since last scan</option><option value="unchanged">Unchanged since last scan</option><option value="increased">Increased</option><option value="decreased">Decreased</option></select></div>
+</div>
+<div class="row" style="margin-top:10px"><div class="field grow"><label for="scanValue">Value</label><input id="scanValue" type="number" step="any" placeholder="e.g. 250"></div><button class="primary" id="scanBtn">Scan</button></div>
+<div class="actions"><button id="nextScan">Next scan</button><button id="resetScan">Reset results</button></div>
+<div class="muted" id="scanSummary" style="margin-top:10px">Connect a source to begin.</div>
+<div class="results" id="results"><div class="empty">No scan results yet.</div></div>
+</div>
+</section>
+
+<section class="panel" id="memory">
+<div class="card">
+<h2>Connected memory region</h2>
+<div class="grid">
+<div><div class="muted">Region</div><b id="memName">—</b></div>
+<div><div class="muted">Bytes</div><b id="memSize">—</b></div>
+<div><div class="muted">Engine</div><b id="memEngine">—</b></div>
+<div><div class="muted">Access</div><b id="memAccess">Read only</b></div>
+</div>
+</div>
+<div class="card">
+<h2>Inspect selected address</h2>
+<div class="row"><div class="field grow"><label>Byte offset</label><input id="address" type="number" min="0" value="0"></div><div class="field grow"><label>Interpret as</label><select id="viewType"><option value="u8">Uint8</option><option value="i32">Int32</option><option value="u32">Uint32</option><option value="f32">Float32</option><option value="f64">Float64</option></select></div></div>
+<div class="actions"><button id="readAddress" class="primary">Read value</button></div>
+<div class="row" style="margin-top:10px"><div class="field grow"><label>Current value</label><input id="currentValue" readonly placeholder="—"></div></div>
+<div class="notice">Writing is available only when the game explicitly registers a writable buffer. This prototype does not patch protected or unrelated apps.</div>
+</div>
+<div class="card">
+<h2>Bridge snippet</h2>
+<p class="muted">Example for a game you control. Run this in the game's own page after creating a typed array. For Unity, expose a specific memory region from your own WebGL build rather than assuming the full WASM heap is accessible.</p>
+<div class="code" id="bridgeCode"></div>
+</div>
+</section>
+<div class="footer">Memory Browser · local prototype · no data is uploaded</div>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let source=null, results=[], previous=null, scanType='u8', demo=false;
+const bridgeText=`// Add this to a game page you own. "memoryView" must be a TypedArray.
+// Example: const memoryView = new Uint8Array(myArrayBuffer);
+window.MemoryBrowserBridge = {
+  register(name, typedArray, options = {}) {
+    if (!ArrayBuffer.isView(typedArray) || typedArray instanceof DataView) {
+      throw new TypeError("Pass a TypedArray");
+    }
+    const allowed = ["u8","i32","u32","f32","f64"];
+    const type = options.type || "u8";
+    if (!allowed.includes(type)) throw new TypeError("Unsupported type");
+    window.postMessage({
+      __memoryBrowserBridge: true,
+      name: String(name || "Game memory"),
+      type,
+      buffer: typedArray.buffer,
+      byteOffset: typedArray.byteOffset,
+      byteLength: typedArray.byteLength,
+      writable: options.writable === true,
+      engine: options.engine || "HTML5 / exposed buffer"
+    }, location.origin);
+  }
+};
+// Example: MemoryBrowserBridge.register("Player stats", statsArray, {type:"f32", writable:true});`;
+$('bridgeCode').textContent=bridgeText;
+$('copyBridge').onclick=async()=>{try{await navigator.clipboard.writeText(bridgeText);$('copyBridge').textContent='Copied';}catch(e){$('copyBridge').textContent='Select snippet below';}};
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active');});
+$('openGame').onclick=()=>{let u=$('gameUrl').value.trim();try{let p=new URL(u);if(!/^https?:$/.test(p.protocol))throw 0;$('gameFrame').src=p.href;}catch(e){alert('Enter a valid http:// or https:// address.');}};
+function setSource(s){source=s;results=[];previous=null;$('statusDot').style.background='#a7f36b';$('statusText').textContent='SOURCE CONNECTED';$('sourceChip').textContent=s.name;$('memName').textContent=s.name;$('memSize').textContent=s.byteLength.toLocaleString();$('memEngine').textContent=s.engine;$('memAccess').textContent=s.writable?'Read / write':'Read only';$('scanSummary').textContent='Connected. Choose a type and start a scan.';render();}
+function getView(type,buf,offset=0){const d=new DataView(buf);switch(type){case'u8':return d.getUint8(offset,true);case'i32':return d.getInt32(offset,true);case'u32':return d.getUint32(offset,true);case'f32':return d.getFloat32(offset,true);case'f64':return d.getFloat64(offset,true);}}
+function sizeOf(t){return ({u8:1,i32:4,u32:4,f32:4,f64:8})[t];}
+function snapshot(){if(!source)return null;return new Uint8Array(source.buffer,source.byteOffset,source.byteLength).slice();}
+function valAt(bytes,offset,type){return getView(type,bytes.buffer,offset);}
+function startScan(){if(!source){$('scanSummary').textContent='No connected source. Load demo data or register a game buffer.';return;}scanType=$('scanType').value;const size=sizeOf(scanType), bytes=snapshot(), mode=$('scanMode').value, target=Number($('scanValue').value);if(mode==='exact'&&!Number.isFinite(target)){$('scanSummary').textContent='Enter a numeric value.';return;}
+if(mode==='exact'||mode==='unknown'){results=[];for(let i=0;i+size<=bytes.length;i+=size){const v=valAt(bytes,i,scanType);if(mode==='unknown'||Object.is(v,target))results.push({offset:i,value:v});if(results.length>=10000)break;}previous=bytes;}
+else filter(bytes,mode);
+$('scanSummary').textContent=results.length.toLocaleString()+' result(s) · '+scanType+' · '+mode;render();}
+function filter(bytes,mode){if(!previous){$('scanSummary').textContent='Run an initial scan first.';return;}const kept=[];for(const r of results){if(r.offset+sizeOf(scanType)>bytes.length)continue;const now=valAt(bytes,r.offset,scanType),old=valAt(previous,r.offset,scanType);let ok=mode==='changed'?!Object.is(now,old):mode==='unchanged'?Object.is(now,old):mode==='increased'?now>old:now<old;if(ok)kept.push({offset:r.offset,value:now});}results=kept;previous=bytes;}
+$('scanBtn').onclick=startScan;$('nextScan').onclick=()=>{if(!$('scanMode').value.match(/changed|unchanged|increased|decreased/))$('scanMode').value='changed';startScan();};$('resetScan').onclick=()=>{results=[];previous=null;render();$('scanSummary').textContent='Results cleared.';};
+function render(){const root=$('results');if(!results.length){root.innerHTML='<div class="empty">No results. Try a scan or change the value in your test game.</div>';return;}root.innerHTML='';results.slice(0,500).forEach(r=>{const el=document.createElement('div');el.className='result';const a=document.createElement('span');a.className='mono';a.textContent='0x'+r.offset.toString(16).toUpperCase().padStart(6,'0');const v=document.createElement('span');v.className='mono';v.textContent=String(r.value);const b=document.createElement('button');b.className='small';b.textContent='Inspect';b.onclick=()=>{$('address').value=r.offset;$('viewType').value=scanType;readAddress();document.querySelector('[data-tab="memory"]').click();};el.append(a,v,b);root.append(el);});}
+function readAddress(){if(!source)return;const off=Number($('address').value),t=$('viewType').value;if(!Number.isInteger(off)||off<0||off+sizeOf(t)>source.byteLength){$('currentValue').value='Out of range';return;}try{$('currentValue').value=String(getView(source.buffer,t,source.byteOffset+off));}catch(e){$('currentValue').value='Cannot read';}}
+$('readAddress').onclick=readAddress;
+window.addEventListener('message',ev=>{const d=ev.data;if(!d||d.__memoryBrowserBridge!==true)return;if(ev.source!==$('gameFrame').contentWindow)return;if(ev.origin!==new URL($('gameFrame').src).origin)return;if(!(d.buffer instanceof ArrayBuffer)||!Number.isInteger(d.byteOffset)||!Number.isInteger(d.byteLength))return;try{const allowed=['u8','i32','u32','f32','f64'];if(!allowed.includes(d.type)||d.byteOffset<0||d.byteLength<0||d.byteOffset+d.byteLength>d.buffer.byteLength)return;setSource({name:d.name,buffer:d.buffer,byteOffset:d.byteOffset,byteLength:d.byteLength,type:d.type,writable:!!d.writable,engine:d.engine||'Exposed buffer'});}catch(e){}});
+$('loadDemo').onclick=()=>{const buf=new ArrayBuffer(256),v=new DataView(buf);v.setUint32(0,1250,true);v.setFloat32(4,73.5,true);v.setInt32(8,42,true);for(let i=16;i<256;i++)v.setUint8(i,(i*7)%251);demo=true;setSource({name:'Demo game stats',buffer:buf,byteOffset:0,byteLength:buf.byteLength,writable:true,engine:'HTML5 demo'});};
+})();
+</script>
+</body></html>
